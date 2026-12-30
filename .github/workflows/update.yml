@@ -1,0 +1,54 @@
+name: 裁判傍聴タイムテーブル 日次更新
+
+on:
+  schedule:
+    - cron: "35 22 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
+jobs:
+  update-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 公式情報の取得（updater）
+        run: python3 updater/update.py
+
+      - name: 静的サイト生成（generator）
+        env:
+          SITE_BASE_URL: ${{ vars.SITE_BASE_URL }}
+        run: python3 generator/generate.py
+
+      - name: Firebase Hosting へデプロイ
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_COURT_TIMETABLE }}
+          FIREBASE_PROJECT_ID: ${{ vars.FIREBASE_PROJECT_ID }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/firebase-key.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-key.json"
+          npx --yes firebase-tools@latest deploy --only hosting \
+            --project "$FIREBASE_PROJECT_ID" --non-interactive
+          rm -f "$RUNNER_TEMP/firebase-key.json"
+
+      - name: 更新データをコミット
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/hearings.json
+          if git diff --cached --quiet; then
+            echo "データに変更なし"
+          else
+            git commit -m "data: 期日データを自動更新"
+            git push
+          fi
