@@ -263,6 +263,7 @@ def page_html(title, description, path, body, updated_label):
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta name="google-site-verification" content="PP8dHkQhZz4bI91T2FP7xo1FaNU_qWdIJHQIYro5bO4">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{esc(title)}</title>
 <meta name="description" content="{esc(description)}">
